@@ -1,0 +1,77 @@
+# URL Shortener - ESOF401 Final Assignment
+
+**Student:** Tunahan Özdemir (20232022970)
+
+A small URL shortener API built with Python and FastAPI. It is used to demonstrate
+packaging, CI/CD, monitoring and logging for the ESOF401 (Software Deployment &
+Maintenance) final assignment.
+
+> This README is a work in progress. Docker, CI/CD, monitoring and logging
+> sections will be added as each part is completed.
+
+## Endpoints
+
+| Method | Path            | Description                                                   |
+|--------|-----------------|---------------------------------------------------------------|
+| POST   | `/shorten`      | Body `{"url": "https://..."}` -> `201` with a short code; `400` if the URL is invalid |
+| GET    | `/{code}`       | `307` redirect to the original URL; `404` if the code is unknown |
+| GET    | `/stats/{code}` | Click count and creation time for a code; `404` if unknown    |
+| GET    | `/health`       | `{"status": "ok"}`                                            |
+| GET    | `/slow?seconds=1` | Demo: waits 0-5 seconds (makes latency visible on dashboards) |
+| GET    | `/error`        | Demo: simulated internal failure, returns `500` and logs an error |
+
+Links are stored in memory, so they are lost when the app restarts.
+
+## Logging
+
+Every log line is a single JSON object written to stdout, for example:
+
+```json
+{"timestamp": "2026-12-03T22:43:36.709364+00:00", "level": "warning", "logger": "urlshortener", "message": "request completed", "student_id": "20232022970", "method": "GET", "path": "/nope12", "status": 404, "duration_ms": 0.6}
+```
+
+Request logs use level `info` for 2xx/3xx, `warning` for 4xx and `error` for 5xx.
+
+| Environment variable | Default       | Purpose                          |
+|----------------------|---------------|----------------------------------|
+| `STUDENT_ID`         | `20232022970` | Added to every log line          |
+| `LOG_LEVEL`          | `INFO`        | Minimum log level                |
+
+## Run locally
+
+Requires Python 3.12.
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000/docs for interactive API docs, or use curl:
+
+```bash
+curl -X POST http://localhost:8000/shorten -H "Content-Type: application/json" -d '{"url":"https://example.com"}'
+curl -i http://localhost:8000/<code>
+curl http://localhost:8000/stats/<code>
+```
+
+## Run tests
+
+```bash
+python -m pytest -v
+```
+
+## Project structure
+
+```
+app/
+  main.py            # FastAPI app and endpoints
+  logging_config.py  # JSON log formatter
+tests/
+  test_app.py        # pytest tests (TestClient)
+docs/
+  lessons_learned.md # problems hit during the project and their fixes
+requirements.txt     # runtime dependencies (used by the Docker image)
+requirements-dev.txt # runtime + test dependencies
+```
