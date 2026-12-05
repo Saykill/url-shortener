@@ -56,6 +56,19 @@ curl -i http://localhost:8000/<code>
 curl http://localhost:8000/stats/<code>
 ```
 
+## Run with Docker
+
+```bash
+docker build -t url-shortener:local .
+docker run -d --name url-shortener -p 8000:8000 -e STUDENT_ID=20232022970 url-shortener:local
+curl http://localhost:8000/health
+docker logs -f url-shortener          # JSON logs
+docker rm -f url-shortener            # stop and remove
+```
+
+The image is based on `python:3.12.16-slim-trixie`, runs as a non-root user (`appuser`)
+and has a `HEALTHCHECK` on `/health` (`docker ps` shows `healthy`).
+
 ## Run tests
 
 ```bash
@@ -72,6 +85,8 @@ tests/
   test_app.py        # pytest tests (TestClient)
 docs/
   lessons_learned.md # problems hit during the project and their fixes
-requirements.txt     # runtime dependencies (used by the Docker image)
+requirements.txt     # runtime dependencies, all pinned (used by the Docker image)
 requirements-dev.txt # runtime + test dependencies
+Dockerfile           # container image for the app
+.dockerignore        # files kept out of the Docker build context
 ```

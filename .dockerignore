@@ -1,0 +1,14 @@
+# Keep the build context small and never send secrets or local files to the Docker daemon.
+.git/
+.github/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.vscode/
+.idea/
+tests/
+docs/
+*.md
+*.docx

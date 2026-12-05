@@ -26,3 +26,20 @@ A running log of problems hit during the project and how they were solved.
 - **Problem:** `git add` warned `LF will be replaced by CRLF`, because Git for Windows converts line endings by default (`core.autocrlf=true`).
 - **Risk:** Shell scripts and config files run inside Linux containers and on the CI runner. With CRLF a script fails with `/bin/bash^M: bad interpreter`.
 - **Fix:** Added `.gitattributes` with `* text=auto eol=lf`, so every text file is stored and checked out with LF on every machine.
+
+## Day 3 - Docker
+
+### 5. Docker CLI works but the engine is not running
+- **Problem:** `docker pull` failed with `failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine ... The system cannot find the file specified`.
+- **Cause:** The `docker` command is only a client. It talks to the Docker Engine, which on Windows runs inside Docker Desktop. Docker Desktop was closed, so there was no engine to answer.
+- **Fix:** Started Docker Desktop and waited until `docker info` answered.
+
+### 6. Unpinned sub-dependencies drifted between my machine and the image
+- **Problem:** Only `fastapi` and `uvicorn` were pinned. The image build installed newer sub-dependencies than my local venv (`idna 3.21` vs `3.20`, `opentelemetry-api 1.46.1` vs `1.45.3`). The newer `opentelemetry-api` also brought a new `DeprecationWarning` into the test run.
+- **Cause:** Pinning a package does not pin the packages it depends on; pip picks their newest compatible versions on every install.
+- **Fix:** Pinned every runtime package in `requirements.txt` (direct and sub-dependencies). Kept `opentelemetry-api==1.45.3`, the version the tests passed with and without warnings. Verified with `pip check` locally and inside the image.
+- **Lesson:** Reproducible builds need the full dependency set pinned, not only the top-level packages.
+
+### 7. pip "Running pip as the 'root' user" warning during the image build
+- **Cause:** `pip install` runs as root while the image is built. The warning is meant for shared machines; inside a container the image belongs to this one app, and the app itself later runs as the non-root `appuser`.
+- **Fix:** Set `PIP_ROOT_USER_ACTION=ignore` in the Dockerfile.
