@@ -1,0 +1,76 @@
+name: CI
+
+# Run on every push and pull request to main, and manually from the Actions tab.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege: the jobs only need to read the repository.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12.16"   # same version as the Docker image
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Check dependency consistency
+        run: pip check
+
+      - name: Compile sources
+        run: python -m compileall -q app tests
+
+  test:
+    name: Test
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12.16"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run tests
+        run: python -m pytest -v
+
+  package:
+    name: Package
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Build Docker image
+        run: docker build -t url-shortener:${{ github.sha }} .
+
+      - name: Smoke test the image
+        run: |
+          docker run -d --name app -p 8000:8000 url-shortener:${{ github.sha }}
+          for i in $(seq 1 20); do curl -fs http://localhost:8000/health && exit 0; sleep 1; done
+          docker logs app
+          exit 1
