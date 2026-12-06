@@ -43,3 +43,17 @@ A running log of problems hit during the project and how they were solved.
 ### 7. pip "Running pip as the 'root' user" warning during the image build
 - **Cause:** `pip install` runs as root while the image is built. The warning is meant for shared machines; inside a container the image belongs to this one app, and the app itself later runs as the non-root `appuser`.
 - **Fix:** Set `PIP_ROOT_USER_ACTION=ignore` in the Dockerfile.
+
+### 8. Force-push did not remove an old commit from GitHub
+- **Problem:** The first commit had unwanted metadata in its message (an extra co-author line), which GitHub showed in the repository's Contributors box. I amended the commit and force-pushed, but the old data stayed visible.
+- **Cause:** A force-push only moves the branch to a new commit. GitHub keeps the old, now unreferenced commit on its servers (it was still reachable by its hash) and computes cached views such as Contributors from it until its own cleanup runs.
+- **Fix:** Because the repository was new (no issues, stars or workflow history), I deleted it on GitHub, recreated it empty with the same name and pushed the clean local history again. The old commit hash then returned "not found".
+- **Lesson:** Rewriting history does not erase what was already pushed. This is the main reason a leaked secret must be **revoked and rotated**, not just removed with a new commit or a force-push.
+
+## Day 4 - CI/CD with GitHub Actions
+
+No failures: the pipeline was green on its first run. Decisions that prevented common problems:
+- **Same Python version everywhere:** `actions/setup-python` uses `3.12.16`, the version in the Docker image (checked first that GitHub provides it for `ubuntu-24.04`).
+- **Pinned runner image:** `ubuntu-24.04` instead of `ubuntu-latest`, so the runner OS does not change under the pipeline.
+- **Fully pinned dependencies** (see problem 6), so CI installs exactly what was tested locally.
+- **Smoke test after `docker build`:** a successful build only proves the image was created; starting it and calling `/health` proves the app inside actually runs.

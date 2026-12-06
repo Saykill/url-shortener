@@ -1,5 +1,7 @@
 # URL Shortener - ESOF401 Final Assignment
 
+[![CI](https://github.com/Saykill/url-shortener/actions/workflows/ci.yml/badge.svg)](https://github.com/Saykill/url-shortener/actions/workflows/ci.yml)
+
 **Student:** Tunahan Özdemir (20232022970)
 
 A small URL shortener API built with Python and FastAPI. It is used to demonstrate
@@ -75,6 +77,16 @@ and has a `HEALTHCHECK` on `/health` (`docker ps` shows `healthy`).
 python -m pytest -v
 ```
 
+## CI/CD (GitHub Actions)
+
+`.github/workflows/ci.yml` runs on every push and pull request to `main`
+(and manually via *Actions -> CI -> Run workflow*). Jobs run in order; each starts only
+if the previous one succeeded:
+
+1. **Build** - install the pinned dependencies on Python 3.12.16, `pip check`, compile the sources
+2. **Test** - run the pytest suite
+3. **Package** - build the Docker image and smoke test its `/health` endpoint
+
 ## Project structure
 
 ```
@@ -87,6 +99,8 @@ docs/
   lessons_learned.md # problems hit during the project and their fixes
 requirements.txt     # runtime dependencies, all pinned (used by the Docker image)
 requirements-dev.txt # runtime + test dependencies
+.github/workflows/
+  ci.yml             # CI pipeline: build -> test -> package
 Dockerfile           # container image for the app
 .dockerignore        # files kept out of the Docker build context
 ```
