@@ -57,3 +57,11 @@ No failures: the pipeline was green on its first run. Decisions that prevented c
 - **Pinned runner image:** `ubuntu-24.04` instead of `ubuntu-latest`, so the runner OS does not change under the pipeline.
 - **Fully pinned dependencies** (see problem 6), so CI installs exactly what was tested locally.
 - **Smoke test after `docker build`:** a successful build only proves the image was created; starting it and calling `/health` proves the app inside actually runs.
+
+## Day 5 - Publishing the image to GHCR
+
+No failures. Points that needed attention:
+- **Image names must be lowercase.** The GitHub username is `Saykill`, but `ghcr.io/Saykill/...` is an invalid reference, so the workflow uses `ghcr.io/saykill/url-shortener`.
+- **No stored credentials.** The push uses `secrets.GITHUB_TOKEN`, a token GitHub creates for each run and revokes when the run ends. It is passed with `--password-stdin` so it never appears on a command line, and only the `package` job gets `packages: write`.
+- **Pull requests do not publish.** The push step only runs on `main`; a pull request still builds and smoke tests the image.
+- **Package visibility.** The `org.opencontainers.image.source` label links the image to the repository. The package became public like the repository, verified by pulling it without logging in.

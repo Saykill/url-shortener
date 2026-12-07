@@ -85,7 +85,17 @@ if the previous one succeeded:
 
 1. **Build** - install the pinned dependencies on Python 3.12.16, `pip check`, compile the sources
 2. **Test** - run the pytest suite
-3. **Package** - build the Docker image and smoke test its `/health` endpoint
+3. **Package** - build the Docker image, smoke test its `/health` endpoint and, on `main`
+   only, push it to GitHub Container Registry
+
+The push uses the short-lived `GITHUB_TOKEN` that GitHub creates for each run
+(`packages: write` is granted to the package job only); no credentials are stored in the repo.
+Each image is tagged with the commit SHA and `latest`:
+
+```bash
+docker pull ghcr.io/saykill/url-shortener:latest
+docker run -d -p 8000:8000 ghcr.io/saykill/url-shortener:latest
+```
 
 ## Project structure
 
