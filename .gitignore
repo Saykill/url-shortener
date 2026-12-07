@@ -15,3 +15,6 @@ Thumbs.db
 
 # Word lock files (report drafts)
 ~$*.docx
+
+# Evidence screenshots for the report (kept locally, not published)
+screenshots/
