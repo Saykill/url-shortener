@@ -1,6 +1,10 @@
 # Small official Python image, pinned to an exact version for reproducible builds.
 FROM python:3.12.16-slim-trixie
 
+# Links the image in GitHub Container Registry to its source repository.
+LABEL org.opencontainers.image.source="https://github.com/Saykill/url-shortener" \
+      org.opencontainers.image.description="URL shortener API - ESOF401 final assignment"
+
 # No .pyc files, unbuffered stdout (logs appear immediately), no pip cache in the image.
 # pip runs as root only at build time; the container is the app's own isolated system.
 ENV PYTHONDONTWRITEBYTECODE=1 \

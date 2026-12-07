@@ -1,4 +1,6 @@
 name: CI
+# Title shown for each run in the Actions tab.
+run-name: "CI - Tunahan Özdemir (20232022970) - ${{ github.event_name }} on ${{ github.ref_name }}"
 
 # Run on every push and pull request to main, and manually from the Actions tab.
 on:
@@ -8,9 +10,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Least privilege: the jobs only need to read the repository.
+# Least privilege: by default jobs can only read the repository.
 permissions:
   contents: read
+
+env:
+  # GHCR image names must be lowercase (the GitHub username is "Saykill").
+  IMAGE: ghcr.io/saykill/url-shortener
 
 jobs:
   build:
@@ -61,16 +67,47 @@ jobs:
     name: Package
     needs: test
     runs-on: ubuntu-24.04
+    # Only this job may publish packages (push images to GHCR).
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check out code
         uses: actions/checkout@v7
 
       - name: Build Docker image
-        run: docker build -t url-shortener:${{ github.sha }} .
+        run: docker build -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" .
 
       - name: Smoke test the image
         run: |
-          docker run -d --name app -p 8000:8000 url-shortener:${{ github.sha }}
-          for i in $(seq 1 20); do curl -fs http://localhost:8000/health && exit 0; sleep 1; done
+          docker run -d --name app -p 8000:8000 "$IMAGE:${{ github.sha }}"
+          for i in $(seq 1 20); do
+            if curl -fs http://localhost:8000/health; then echo; docker logs app; exit 0; fi
+            sleep 1
+          done
           docker logs app
           exit 1
+
+      - name: Push image to GHCR
+        # Publish only from main, never from pull requests.
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          # Short-lived token created by GitHub for this run; nothing is stored in the repo.
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
+
+      - name: Write run summary
+        run: |
+          {
+            echo "## URL Shortener CI - Tunahan Özdemir (20232022970)"
+            echo "- Commit: \`${{ github.sha }}\`"
+            echo "- Image: \`$IMAGE:${{ github.sha }}\` and \`$IMAGE:latest\`"
+            if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ github.event_name }}" != "pull_request" ]; then
+              echo "- Pushed to GHCR: yes"
+            else
+              echo "- Pushed to GHCR: no (not on main)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
