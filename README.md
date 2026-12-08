@@ -58,6 +58,38 @@ curl -i http://localhost:8000/<code>
 curl http://localhost:8000/stats/<code>
 ```
 
+## Run the full stack (Docker Compose)
+
+Starts the app and Prometheus together.
+
+```bash
+cp .env.example .env            # optional: adjust STUDENT_ID / LOG_LEVEL
+docker compose up -d --build
+./scripts/generate_traffic.sh   # sends normal requests, 400/404/500 errors and slow requests
+docker compose down             # stop (add -v to also delete stored metrics)
+```
+
+| Service    | URL                            |
+|------------|--------------------------------|
+| App        | http://localhost:8000 (API docs: `/docs`, metrics: `/metrics`) |
+| Prometheus | http://localhost:9090 (targets: *Status -> Target health*) |
+
+On Windows, run the traffic script from Git Bash.
+
+## Metrics
+
+The app exposes Prometheus metrics on `/metrics`; Prometheus scrapes it every 5 s
+(`monitoring/prometheus.yml`).
+
+| Metric | Type | Labels | Meaning |
+|--------|------|--------|---------|
+| `http_requests_total` | Counter | `method`, `endpoint`, `status` | Handled requests |
+| `http_request_duration_seconds` | Histogram | `method`, `endpoint` | Request duration |
+| `links_created_total` | Counter | - | Short links created |
+
+`endpoint` is the route template (e.g. `/{code}`), not the raw URL, so the number of
+time series stays small. Requests to `/metrics` itself are not counted or logged.
+
 ## Run with Docker
 
 ```bash
@@ -103,6 +135,11 @@ docker run -d -p 8000:8000 ghcr.io/saykill/url-shortener:latest
 app/
   main.py            # FastAPI app and endpoints
   logging_config.py  # JSON log formatter
+  metrics.py         # Prometheus metric definitions
+monitoring/
+  prometheus.yml     # Prometheus scrape configuration
+scripts/
+  generate_traffic.sh # demo traffic: normal requests, errors, slow requests
 tests/
   test_app.py        # pytest tests (TestClient)
 docs/
@@ -113,4 +150,6 @@ requirements-dev.txt # runtime + test dependencies
   ci.yml             # CI pipeline: build -> test -> package
 Dockerfile           # container image for the app
 .dockerignore        # files kept out of the Docker build context
+docker-compose.yml   # app + monitoring stack
+.env.example         # template for the git-ignored .env file
 ```

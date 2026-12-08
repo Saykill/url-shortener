@@ -2,6 +2,7 @@
 # their sub-dependencies, also pinned so every build installs exactly the same set.
 fastapi==0.165.1
 uvicorn==0.55.0
+prometheus-client==0.26.0
 
 annotated-doc==0.0.7
 annotated-types==0.8.0

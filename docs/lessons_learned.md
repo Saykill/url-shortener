@@ -65,3 +65,21 @@ No failures. Points that needed attention:
 - **No stored credentials.** The push uses `secrets.GITHUB_TOKEN`, a token GitHub creates for each run and revokes when the run ends. It is passed with `--password-stdin` so it never appears on a command line, and only the `package` job gets `packages: write`.
 - **Pull requests do not publish.** The push step only runs on `main`; a pull request still builds and smoke tests the image.
 - **Package visibility.** The `org.opencontainers.image.source` label links the image to the repository. The package became public like the repository, verified by pulling it without logging in.
+
+## Day 6 - Metrics and Prometheus
+
+### 9. Label cardinality: raw URLs must not become label values
+- **Risk:** Using the request path as the `endpoint` label would create one time series per short code (`/puAHC5`, `/x81kQz`, ...). The number of series grows with every link and slows Prometheus down.
+- **Fix:** The middleware reads the matched route template from `request.scope["route"].path` (e.g. `/{code}`); paths that match no route share the label `unmatched`. A test checks that a real short code never appears as a label value.
+
+### 10. p95 latency of a 1.5 s request was reported as about 2.4 s
+- **Observation:** `/slow?seconds=1.5` always takes 1.5 s, but `histogram_quantile(0.95, ...)` returned ~2.4 s.
+- **Cause:** A histogram only counts how many observations fall into each bucket; it does not keep the exact values. 1.5 s falls into the `1`-`2.5` s bucket, and `histogram_quantile` interpolates linearly inside that bucket.
+- **Lesson:** Histogram quantiles are estimates whose precision depends on the bucket boundaries. Buckets should be placed around the latencies that matter (here: fast requests and the 1-5 s slow demo).
+
+### 11. Container names depended on the folder name
+- **Problem:** Compose named the containers after the folder (`software_deployment-app-1`), so a fresh clone into another folder would get different names.
+- **Fix:** Set `name: url-shortener` at the top of `docker-compose.yml`.
+
+### Decision: `/metrics` is excluded from metrics and logs
+Prometheus calls `/metrics` every 5 s. Counting and logging those calls would only add noise to the request rate and to the logs, so the middleware skips that path.

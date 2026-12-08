@@ -1,0 +1,29 @@
+# Starts the app and the monitoring stack together: docker compose up --build
+name: url-shortener   # fixed project name, so container names do not depend on the folder name
+
+services:
+  app:
+    build: .
+    image: url-shortener:local
+    ports:
+      - "8000:8000"
+    environment:
+      # Values come from .env (see .env.example); the defaults apply when .env is missing.
+      STUDENT_ID: ${STUDENT_ID:-20232022970}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus   # keep collected metrics across restarts
+    ports:
+      - "9090:9090"
+    depends_on:
+      app:
+        condition: service_healthy    # wait for the Dockerfile HEALTHCHECK to pass
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:

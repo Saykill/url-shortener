@@ -1,0 +1,13 @@
+# Prometheus configuration: what to scrape and how often.
+global:
+  scrape_interval: 5s       # pull metrics every 5 s (short, so demo traffic shows up quickly)
+  evaluation_interval: 5s   # how often alert/recording rules are evaluated
+
+scrape_configs:
+  - job_name: url-shortener
+    metrics_path: /metrics
+    static_configs:
+      # "app" is the service name in docker-compose.yml; Compose's network resolves it to the container.
+      - targets: ["app:8000"]
+        labels:
+          student_id: "20232022970"

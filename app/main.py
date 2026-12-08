@@ -8,11 +8,13 @@ import time
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel
 
 from app.logging_config import setup_logging
+from app.metrics import LATENCY, LINKS_CREATED, REQUESTS
 
 setup_logging()
 logger = logging.getLogger("urlshortener")
@@ -43,16 +45,27 @@ def new_code() -> str:
 
 
 @app.middleware("http")
-async def log_requests(request: Request, call_next):
+async def observe_requests(request: Request, call_next):
+    """Logs every request and records it in the Prometheus metrics."""
+    # Prometheus scrapes /metrics every few seconds; recording those calls would only add noise.
+    if request.url.path == "/metrics":
+        return await call_next(request)
+
     start = time.perf_counter()
     try:
         response = await call_next(request)
     except Exception:
         logger.exception("unhandled error", extra={"method": request.method, "path": request.url.path})
         response = JSONResponse({"detail": "Internal server error"}, status_code=500)
-    duration_ms = round((time.perf_counter() - start) * 1000, 2)
+    duration = time.perf_counter() - start
 
     status = response.status_code
+    # Route template such as "/{code}"; unknown paths share one label to keep metrics small.
+    route = request.scope.get("route")
+    endpoint = route.path if route else "unmatched"
+    REQUESTS.labels(request.method, endpoint, str(status)).inc()
+    LATENCY.labels(request.method, endpoint).observe(duration)
+
     level = logging.ERROR if status >= 500 else logging.WARNING if status >= 400 else logging.INFO
     logger.log(
         level,
@@ -61,7 +74,7 @@ async def log_requests(request: Request, call_next):
             "method": request.method,
             "path": request.url.path,
             "status": status,
-            "duration_ms": duration_ms,
+            "duration_ms": round(duration * 1000, 2),
         },
     )
     return response
@@ -70,6 +83,12 @@ async def log_requests(request: Request, call_next):
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/metrics")
+async def metrics():
+    """Prometheus scrape endpoint (text exposition format)."""
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.post("/shorten", status_code=201)
@@ -84,6 +103,7 @@ async def shorten(body: ShortenRequest, request: Request):
         "clicks": 0,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
+    LINKS_CREATED.inc()
     logger.info("link created", extra={"code": code, "url": body.url})
     return {"code": code, "short_url": f"{request.base_url}{code}", "url": body.url}
 

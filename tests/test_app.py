@@ -46,3 +46,17 @@ def test_unknown_code_returns_404():
 
 def test_unhandled_error_returns_500():
     assert client.get("/error").status_code == 500
+
+
+def test_metrics_count_requests_by_route_template():
+    code = shorten("https://example.com/metrics").json()["code"]
+    client.get(f"/{code}", follow_redirects=False)
+
+    response = client.get("/metrics")
+    assert response.status_code == 200
+    body = response.text
+    assert 'http_requests_total{endpoint="/{code}",method="GET",status="307"}' in body
+    assert "http_request_duration_seconds_bucket" in body
+    assert "links_created_total" in body
+    # The raw short code must not become a label value.
+    assert f'endpoint="/{code}"' not in body
