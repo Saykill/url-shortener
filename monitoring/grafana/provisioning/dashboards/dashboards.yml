@@ -1,0 +1,11 @@
+# Tells Grafana to load every dashboard JSON file from a folder on startup.
+apiVersion: 1
+
+providers:
+  - name: url-shortener
+    folder: ESOF401              # Grafana folder the dashboards appear in
+    type: file
+    disableDeletion: true        # the dashboard cannot be deleted in the UI
+    allowUiUpdates: false        # the JSON file in the repo is the source of truth
+    options:
+      path: /etc/grafana/dashboards

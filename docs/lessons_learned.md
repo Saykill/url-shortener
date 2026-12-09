@@ -83,3 +83,13 @@ No failures. Points that needed attention:
 
 ### Decision: `/metrics` is excluded from metrics and logs
 Prometheus calls `/metrics` every 5 s. Counting and logging those calls would only add noise to the request rate and to the logs, so the middleware skips that path.
+
+## Day 7 - Grafana
+
+No failures. Decisions and observations:
+- **Provisioning instead of clicking:** the data source and dashboard are files in the repo, mounted read-only into the container. A fresh `docker compose up` produces the same Grafana every time, and the dashboard is reviewed in Git like code (`allowUiUpdates: false`).
+- **Fixed data source uid:** the dashboard JSON refers to the data source by `uid: prometheus`, so it does not depend on an id Grafana generates at runtime.
+- **Error rate shows 0 % instead of "No data":** while there are no 5xx responses, `sum(rate(http_requests_total{status=~"5.."}[1m]))` returns no series at all (not 0). The query uses `(... or vector(0)) / ...` so the panel shows 0 % in that case.
+- **p95 vs. average:** with ~3 % slow requests, p95 stayed at ~5 ms while the average rose to ~30 ms. The average is pulled up by a few outliers; p95 shows what most users experience. Both are on the panel.
+- **`increase()` is extrapolated:** "Requests (last 15 min)" returned 124.6 for about 125 requests, because `increase()` extrapolates to the window edges. The panel rounds to whole numbers.
+- **No password in the repo:** Grafana credentials come from `.env` (git-ignored); `.env.example` only contains a placeholder.

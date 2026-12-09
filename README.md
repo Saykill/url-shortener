@@ -60,7 +60,7 @@ curl http://localhost:8000/stats/<code>
 
 ## Run the full stack (Docker Compose)
 
-Starts the app and Prometheus together.
+Starts the app, Prometheus and Grafana together.
 
 ```bash
 cp .env.example .env            # optional: adjust STUDENT_ID / LOG_LEVEL
@@ -73,8 +73,28 @@ docker compose down             # stop (add -v to also delete stored metrics)
 |------------|--------------------------------|
 | App        | http://localhost:8000 (API docs: `/docs`, metrics: `/metrics`) |
 | Prometheus | http://localhost:9090 (targets: *Status -> Target health*) |
+| Grafana    | http://localhost:3000 (login from `.env`; `admin` / `admin` if no `.env`) |
 
 On Windows, run the traffic script from Git Bash.
+
+## Grafana dashboard
+
+Grafana is configured from files in the repo (provisioning), so `docker compose up`
+gives a ready dashboard without any clicks:
+
+- `monitoring/grafana/provisioning/datasources/datasources.yml` - the Prometheus data source
+- `monitoring/grafana/provisioning/dashboards/dashboards.yml` - loads dashboards from a folder
+- `monitoring/grafana/dashboards/urlshortener.json` - the dashboard
+  **"URL Shortener - Tunahan Özdemir (20232022970)"** (folder *ESOF401*, also the home page)
+
+| Panel | PromQL |
+|-------|--------|
+| Request rate by endpoint | `sum by (endpoint) (rate(http_requests_total[1m]))` |
+| Response time p95 | `histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[1m])))` |
+| Response time average | `sum(rate(http_request_duration_seconds_sum[1m])) / sum(rate(http_request_duration_seconds_count[1m]))` |
+| Error rate 4xx / 5xx | `(sum(rate(http_requests_total{status=~"4.."}[1m])) or vector(0)) / sum(rate(http_requests_total[1m]))` |
+| Short links created | `sum(links_created_total)` |
+| Requests (last 15 min) | `sum(increase(http_requests_total[15m]))` |
 
 ## Metrics
 
@@ -138,6 +158,9 @@ app/
   metrics.py         # Prometheus metric definitions
 monitoring/
   prometheus.yml     # Prometheus scrape configuration
+  grafana/
+    provisioning/    # Grafana data source and dashboard provider
+    dashboards/      # dashboard JSON
 scripts/
   generate_traffic.sh # demo traffic: normal requests, errors, slow requests
 tests/

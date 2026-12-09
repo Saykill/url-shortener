@@ -1,0 +1,11 @@
+# Data sources Grafana creates on startup, so no manual setup is needed in the UI.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus              # fixed id; the dashboard JSON refers to it
+    type: prometheus
+    access: proxy                # Grafana's backend sends the queries (not the browser)
+    url: http://prometheus:9090  # Compose service name and port
+    isDefault: true
+    editable: false
