@@ -79,7 +79,10 @@
       "description": "Links created since the app started (links are stored in memory).",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 9, "w": 6, "x": 12, "y": 9 },
-      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "color": { "mode": "fixed", "fixedColor": "green" } },
+        "overrides": []
+      },
       "targets": [
         {
           "refId": "A",
@@ -95,7 +98,10 @@
       "description": "Total requests handled in the last 15 minutes.",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 9, "w": 6, "x": 18, "y": 9 },
-      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0 }, "overrides": [] },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "blue" } },
+        "overrides": []
+      },
       "targets": [
         {
           "refId": "A",
