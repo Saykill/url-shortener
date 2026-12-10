@@ -1,0 +1,19 @@
+# Prometheus alerting rules, evaluated every evaluation_interval (prometheus.yml).
+groups:
+  - name: url-shortener
+    rules:
+      - alert: HighErrorRate
+        # Share of requests that failed with a 5xx (server) error over the last minute.
+        # 4xx are client mistakes (bad URL, unknown code) and are not counted.
+        expr: |
+          (sum(rate(http_requests_total{status=~"5.."}[1m])) or vector(0))
+            / sum(rate(http_requests_total[1m]))
+          > 0.05
+        # Must stay above 5 % for one minute before firing, so a single failed request does not alert.
+        for: 1m
+        labels:
+          severity: critical
+          student_id: "20232022970"
+        annotations:
+          summary: "High 5xx error rate on the URL shortener"
+          description: "{{ $value | humanizePercentage }} of requests failed with a 5xx status in the last minute (threshold 5 %)."

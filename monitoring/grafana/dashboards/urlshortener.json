@@ -53,10 +53,24 @@
       "id": 3,
       "type": "timeseries",
       "title": "Error rate (share of requests)",
-      "description": "Share of requests answered with a 4xx (client error) or 5xx (server error) status.",
+      "description": "Share of requests answered with a 4xx (client error) or 5xx (server error) status. Dashed line: 5 % threshold of the HighErrorRate alert (5xx only).",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 9, "w": 12, "x": 0, "y": 9 },
-      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0 }, "overrides": [] },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 0.05 }
+            ]
+          },
+          "custom": { "thresholdsStyle": { "mode": "dashed" } }
+        },
+        "overrides": []
+      },
       "targets": [
         {
           "refId": "A",

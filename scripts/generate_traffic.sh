@@ -2,12 +2,13 @@
 # Sends a mix of requests so the dashboards, alerts and logs have data:
 # successful shorten/redirect/stats calls, some 400 and 404 errors, slow requests and 500 errors.
 #
-# Usage: ./scripts/generate_traffic.sh [rounds]        (default: 20 rounds)
+# Usage: ./scripts/generate_traffic.sh [rounds]            normal mix (default: 20 rounds)
+#        ./scripts/generate_traffic.sh --errors [seconds]  error burst to fire the HighErrorRate alert
+#                                                          (default: 150 s; the alert needs >1 min)
 #        BASE_URL=http://host:8000 ./scripts/generate_traffic.sh
 set -euo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:8000}"
-ROUNDS="${1:-20}"
 declare -A counts=()
 
 # Sends one request and counts its HTTP status code.
@@ -17,6 +18,25 @@ hit() {
   counts[$status]=$(( ${counts[$status]:-0} + 1 ))
 }
 
+print_summary() {
+  echo "Requests by status code:"
+  for status in "${!counts[@]}"; do echo "  $status: ${counts[$status]}"; done | sort
+}
+
+if [[ "${1:-}" == "--errors" ]]; then
+  duration="${2:-150}"
+  echo "Sending failing requests for ${duration}s (about half of all requests return 500)..."
+  end=$(( SECONDS + duration ))
+  while (( SECONDS < end )); do
+    hit "$BASE_URL/error"     # 500
+    hit "$BASE_URL/health"    # 200
+    sleep 0.5
+  done
+  print_summary
+  exit 0
+fi
+
+ROUNDS="${1:-20}"
 for i in $(seq 1 "$ROUNDS"); do
   # Create a link (201) and remember its code.
   code=$(curl -s -X POST "$BASE_URL/shorten" -H "Content-Type: application/json" \
@@ -38,5 +58,4 @@ for i in $(seq 1 "$ROUNDS"); do
   echo "round $i/$ROUNDS done"
 done
 
-echo "Requests by status code:"
-for status in "${!counts[@]}"; do echo "  $status: ${counts[$status]}"; done | sort
+print_summary

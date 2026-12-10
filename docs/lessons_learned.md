@@ -93,3 +93,13 @@ No failures. Decisions and observations:
 - **p95 vs. average:** with ~3 % slow requests, p95 stayed at ~5 ms while the average rose to ~30 ms. The average is pulled up by a few outliers; p95 shows what most users experience. Both are on the panel.
 - **`increase()` is extrapolated:** "Requests (last 15 min)" returned 124.6 for about 125 requests, because `increase()` extrapolates to the window edges. The panel rounds to whole numbers.
 - **No password in the repo:** Grafana credentials come from `.env` (git-ignored); `.env.example` only contains a placeholder.
+- **Stat panels looked like alarms:** Grafana colours stat values red above 80 by default, so "Requests (last 15 min) = 307" showed in red. Both stat panels now use a fixed colour; red is kept for real problems.
+
+## Day 8 - Alerting
+
+No failures. Decisions and observations:
+- **Alert on 5xx only:** 4xx responses are client mistakes (invalid URL, unknown code) and are around 10 % of the demo traffic even when the service is healthy. Alerting on them would fire all the time. 5xx means the service itself failed.
+- **`for: 1m` prevents false alarms:** right after normal traffic, one 500 among a few requests can push the 5xx share above 5 % for a few seconds (the dashboard showed such a short 25 % spike). Requiring the condition for a full minute ignores those spikes. Normal traffic (5xx share ~1.3 %) left the alert *inactive*.
+- **Verified lifecycle:** with `generate_traffic.sh --errors`, the 5xx share rose to ~49 %; the alert was *pending* immediately and *firing* exactly one minute later, with the measured value in its description.
+- **Rules validated before deploying:** `promtool check config` (shipped in the Prometheus image) parses `prometheus.yml` and the rule file it references, so a YAML or PromQL mistake is caught before Prometheus restarts.
+- **Scope:** Prometheus only evaluates the rule; sending notifications would need Alertmanager. The alert is visible in the Prometheus UI and in Grafana's alert list.

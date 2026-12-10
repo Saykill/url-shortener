@@ -110,6 +110,30 @@ The app exposes Prometheus metrics on `/metrics`; Prometheus scrapes it every 5 
 `endpoint` is the route template (e.g. `/{code}`), not the raw URL, so the number of
 time series stays small. Requests to `/metrics` itself are not counted or logged.
 
+## Alerting
+
+`monitoring/alert_rules.yml` defines one Prometheus alert:
+
+| Alert | Fires when | Severity |
+|-------|------------|----------|
+| `HighErrorRate` | more than 5 % of requests return a 5xx status over the last minute, for at least 1 minute | critical |
+
+4xx responses (invalid URL, unknown code) are client mistakes and do not count. To see it fire:
+
+```bash
+./scripts/generate_traffic.sh --errors 150   # ~50 % of requests return 500 for 150 s
+```
+
+The alert goes *pending* immediately and *firing* after one minute. Watch it on
+http://localhost:9090/alerts or in Grafana under *Alerting -> Alert rules*
+(data source-managed). Notifications (e-mail, Slack) would need Alertmanager, which is
+out of scope for this project. Validate the rules with:
+
+```bash
+docker run --rm --entrypoint promtool -v "$PWD/monitoring:/etc/prometheus:ro" \
+  prom/prometheus:v3.16.0 check config /etc/prometheus/prometheus.yml
+```
+
 ## Run with Docker
 
 ```bash
@@ -158,6 +182,7 @@ app/
   metrics.py         # Prometheus metric definitions
 monitoring/
   prometheus.yml     # Prometheus scrape configuration
+  alert_rules.yml    # Prometheus alerting rules
   grafana/
     provisioning/    # Grafana data source and dashboard provider
     dashboards/      # dashboard JSON
