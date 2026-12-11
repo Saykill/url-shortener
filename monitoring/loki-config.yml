@@ -1,0 +1,30 @@
+# Loki as a single process that stores logs on its local disk (/loki, a Docker volume).
+auth_enabled: false            # single tenant; no login between Alloy/Grafana and Loki
+
+server:
+  http_listen_port: 3100
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks   # compressed log lines
+      rules_directory: /loki/rules
+  replication_factor: 1                # one copy; there is only one Loki instance
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb                      # index format
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h                    # one index file per day
+
+analytics:
+  reporting_enabled: false             # do not send usage statistics to Grafana Labs

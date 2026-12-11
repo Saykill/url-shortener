@@ -103,3 +103,19 @@ No failures. Decisions and observations:
 - **Verified lifecycle:** with `generate_traffic.sh --errors`, the 5xx share rose to ~49 %; the alert was *pending* immediately and *firing* exactly one minute later, with the measured value in its description.
 - **Rules validated before deploying:** `promtool check config` (shipped in the Prometheus image) parses `prometheus.yml` and the rule file it references, so a YAML or PromQL mistake is caught before Prometheus restarts.
 - **Scope:** Prometheus only evaluates the rule; sending notifications would need Alertmanager. The alert is visible in the Prometheus UI and in Grafana's alert list.
+
+## Day 9 - Logging with Loki
+
+### 13. The planned log shipper (Promtail) had reached end of life
+- **Problem:** The plan named Promtail. Checking versions first showed that Promtail stopped at 3.6.11 while Loki was already at 3.7.11: Grafana Labs retired Promtail, so it gets no new releases or security fixes.
+- **Fix:** Used **Grafana Alloy** (v1.22.1), the supported replacement. It does the same job (discover containers, read their logs, push to Loki) with its own config language.
+- **Lesson:** Check a component's support status before adopting it. In a maintenance context, starting with an end-of-life tool creates migration work from day one.
+
+### Notes
+- **Distroless Loki image:** `docker run ... sh` failed with `exec: "sh": executable file not found`, because the Loki image has no shell. Its default config was copied out with `docker create` + `docker cp`, and the image user (`10001`) and data path (`/loki`) were read with `docker image inspect`.
+- **Configs validated before starting:** `loki -verify-config` and `alloy fmt` checked both files first.
+- **Only this project's app is collected:** Alloy keeps containers whose Compose project is `url-shortener` and service is `app`, so other Compose projects on the same machine (which may also have a service called `app`) are not mixed in.
+- **Docker socket trade-off:** Alloy needs `/var/run/docker.sock` to discover containers. Even mounted read-only, the socket gives full access to the Docker API, which is acceptable for a local demo but not for a shared production host.
+- **No level label needed:** `level` stays inside the JSON line and is extracted at query time with `| json`, so the only stream label is `service`. This keeps the number of Loki streams small.
+- **Grafana reads provisioning only at startup:** after adding the Loki data source, Grafana had to be restarted (`docker compose restart grafana`).
+- **Verified:** after 10 rounds of traffic, Loki held 103 info, 14 warning and 2 error lines, matching the requests sent (each 4xx/5xx request writes an event line and a request line).

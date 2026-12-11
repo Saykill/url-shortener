@@ -60,7 +60,7 @@ curl http://localhost:8000/stats/<code>
 
 ## Run the full stack (Docker Compose)
 
-Starts the app, Prometheus and Grafana together.
+Starts the app, Prometheus, Grafana, Loki and Grafana Alloy together.
 
 ```bash
 cp .env.example .env            # optional: adjust STUDENT_ID / LOG_LEVEL
@@ -74,6 +74,8 @@ docker compose down             # stop (add -v to also delete stored metrics)
 | App        | http://localhost:8000 (API docs: `/docs`, metrics: `/metrics`) |
 | Prometheus | http://localhost:9090 (targets: *Status -> Target health*) |
 | Grafana    | http://localhost:3000 (login from `.env`; `admin` / `admin` if no `.env`) |
+| Loki       | http://localhost:3100 (API only; query logs in Grafana) |
+| Alloy      | http://localhost:12345 (log pipeline status) |
 
 On Windows, run the traffic script from Git Bash.
 
@@ -134,6 +136,32 @@ docker run --rm --entrypoint promtool -v "$PWD/monitoring:/etc/prometheus:ro" \
   prom/prometheus:v3.16.0 check config /etc/prometheus/prometheus.yml
 ```
 
+## Logging (Loki + Grafana Alloy)
+
+The app writes one JSON object per line to stdout. **Grafana Alloy** finds the `app`
+container through the Docker socket, reads its logs and pushes them to **Loki**;
+Grafana queries Loki (data source `Loki`, provisioned like Prometheus).
+
+```
+app (stdout, JSON) -> Docker -> Alloy -> Loki -> Grafana (Explore / logs panel)
+```
+
+- `monitoring/alloy-config.alloy` - discover containers, keep only this project's `app`
+  service, label its logs `service="app"`, push to Loki
+- `monitoring/loki-config.yml` - single-process Loki storing logs in the `loki-data` volume
+
+Example queries (Grafana -> *Explore* -> *Loki*):
+
+```logql
+{service="app"}                                    # all app logs
+{service="app"} |= "unknown code"                  # text search
+{service="app"} | json | level="error"             # filter by log level
+{service="app"} | json | student_id="20232022970"  # filter by any JSON field
+```
+
+Alloy replaces Promtail, which reached end of life. Its UI (pipeline graph, component
+health) is at http://localhost:12345. Loki's API is at http://localhost:3100.
+
 ## Run with Docker
 
 ```bash
@@ -183,6 +211,8 @@ app/
 monitoring/
   prometheus.yml     # Prometheus scrape configuration
   alert_rules.yml    # Prometheus alerting rules
+  loki-config.yml    # Loki configuration
+  alloy-config.alloy # Grafana Alloy: ships container logs to Loki
   grafana/
     provisioning/    # Grafana data source and dashboard provider
     dashboards/      # dashboard JSON
