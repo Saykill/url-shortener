@@ -84,7 +84,7 @@ On Windows, run the traffic script from Git Bash.
 Grafana is configured from files in the repo (provisioning), so `docker compose up`
 gives a ready dashboard without any clicks:
 
-- `monitoring/grafana/provisioning/datasources/datasources.yml` - the Prometheus data source
+- `monitoring/grafana/provisioning/datasources/datasources.yml` - the Prometheus and Loki data sources
 - `monitoring/grafana/provisioning/dashboards/dashboards.yml` - loads dashboards from a folder
 - `monitoring/grafana/dashboards/urlshortener.json` - the dashboard
   **"URL Shortener - Tunahan Özdemir (20232022970)"** (folder *ESOF401*, also the home page)
@@ -97,6 +97,10 @@ gives a ready dashboard without any clicks:
 | Error rate 4xx / 5xx | `(sum(rate(http_requests_total{status=~"4.."}[1m])) or vector(0)) / sum(rate(http_requests_total[1m]))` |
 | Short links created | `sum(links_created_total)` |
 | Requests (last 15 min) | `sum(increase(http_requests_total[15m]))` |
+| Application logs (Loki, LogQL) | `{service="app"} \| json \| level=~"$level" \|= "$search"` |
+
+The logs panel is filtered by the two controls at the top of the dashboard:
+**Log level** (info / warning / error, multi-select) and **Search text** (free text).
 
 ## Metrics
 

@@ -123,6 +123,49 @@
           "expr": "sum(increase(http_requests_total[15m]))"
         }
       ]
+    },
+    {
+      "id": 6,
+      "type": "logs",
+      "title": "Application logs (Loki)",
+      "description": "JSON log lines of the app container, shipped by Grafana Alloy. Use the Log level and Search text filters at the top.",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 18 },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "loki", "uid": "loki" },
+          "expr": "{service=\"app\"} | json | level=~\"$level\" |= \"$search\""
+        }
+      ]
     }
-  ]
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "level",
+        "label": "Log level",
+        "type": "custom",
+        "query": "info,warning,error",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+        "options": []
+      },
+      {
+        "name": "search",
+        "label": "Search text",
+        "type": "textbox",
+        "query": "",
+        "current": { "value": "", "text": "" }
+      }
+    ]
+  }
 }

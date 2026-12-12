@@ -119,3 +119,11 @@ No failures. Decisions and observations:
 - **No level label needed:** `level` stays inside the JSON line and is extracted at query time with `| json`, so the only stream label is `service`. This keeps the number of Loki streams small.
 - **Grafana reads provisioning only at startup:** after adding the Loki data source, Grafana had to be restarted (`docker compose restart grafana`).
 - **Verified:** after 10 rounds of traffic, Loki held 103 info, 14 warning and 2 error lines, matching the requests sent (each 4xx/5xx request writes an event line and a request line).
+
+## Day 10 - Logs on the dashboard
+
+No failures. Decisions and observations:
+- **Logs next to metrics:** a Loki logs panel was added to the same dashboard, so a spike on the error-rate panel can be checked against the matching log lines without leaving the page.
+- **Two dashboard variables instead of several panels:** *Log level* (custom list `info,warning,error`, multi-select, "All" = `.*`) and *Search text* (textbox) are inserted into one query: `{service="app"} | json | level=~"$level" |= "$search"`. An empty search becomes `|= ""`, which matches every line.
+- **Dashboard change needed a Grafana restart here:** the edited JSON was not picked up within about 25 seconds; `docker compose restart grafana` loaded it. The cause (file-change detection on a Windows bind mount, or the provider's rescan interval) was not investigated.
+- **Verified through the Grafana API:** after 10 rounds of traffic the panel query returned 119 lines (103 info, 14 warning, 2 error); `level=error` returned the 2 error lines with `student_id`; `warning|error` returned 16; searching `unknown code` returned 5, one per 404 request sent.
