@@ -1,0 +1,23 @@
+flowchart TB
+  subgraph cicd["CI/CD (GitHub)"]
+    direction LR
+    dev["Developer<br/>git push"] --> repo["GitHub repository<br/>Saykill/url-shortener"]
+    repo --> ci["GitHub Actions<br/>build → test → package"]
+    ci -->|"docker push<br/>(main only)"| ghcr[("GHCR image<br/>ghcr.io/saykill/url-shortener")]
+  end
+
+  subgraph compose["Docker Compose project: url-shortener (local)"]
+    direction LR
+    app["App: FastAPI<br/>HTTP API :8000"]
+    prom["Prometheus :9090<br/>+ HighErrorRate alert"]
+    alloy["Grafana Alloy :12345"]
+    loki["Loki :3100"]
+    graf["Grafana :3000<br/>dashboard"]
+    app -->|"/metrics<br/>scraped every 5 s"| prom
+    app -->|"JSON logs (stdout)<br/>via Docker socket"| alloy
+    alloy -->|push| loki
+    prom -->|PromQL| graf
+    loki -->|LogQL| graf
+  end
+
+  cicd ~~~ compose

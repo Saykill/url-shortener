@@ -8,8 +8,61 @@ A small URL shortener API built with Python and FastAPI. It is used to demonstra
 packaging, CI/CD, monitoring and logging for the ESOF401 (Software Deployment &
 Maintenance) final assignment.
 
-> This README is a work in progress. Docker, CI/CD, monitoring and logging
-> sections will be added as each part is completed.
+| Phase | Tool |
+|-------|------|
+| Packaging | Docker + Docker Compose |
+| CI/CD | GitHub Actions (image pushed to GitHub Container Registry) |
+| Monitoring | Prometheus + Grafana (dashboard and alert rule) |
+| Logging (bonus) | Grafana Loki + Grafana Alloy |
+
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph cicd["CI/CD (GitHub)"]
+    direction LR
+    dev["Developer<br/>git push"] --> repo["GitHub repository<br/>Saykill/url-shortener"]
+    repo --> ci["GitHub Actions<br/>build → test → package"]
+    ci -->|"docker push<br/>(main only)"| ghcr[("GHCR image<br/>ghcr.io/saykill/url-shortener")]
+  end
+
+  subgraph compose["Docker Compose project: url-shortener (local)"]
+    direction LR
+    app["App: FastAPI<br/>HTTP API :8000"]
+    prom["Prometheus :9090<br/>+ HighErrorRate alert"]
+    alloy["Grafana Alloy :12345"]
+    loki["Loki :3100"]
+    graf["Grafana :3000<br/>dashboard"]
+    app -->|"/metrics<br/>scraped every 5 s"| prom
+    app -->|"JSON logs (stdout)<br/>via Docker socket"| alloy
+    alloy -->|push| loki
+    prom -->|PromQL| graf
+    loki -->|LogQL| graf
+  end
+
+  cicd ~~~ compose
+```
+
+The same diagram as an image: [docs/architecture.png](docs/architecture.png)
+(source: `docs/architecture.mmd`).
+
+## Quick start
+
+**Prerequisites:** Git, Docker Desktop (or Docker Engine) with Docker Compose v2, and
+a bash shell for the traffic script (on Windows: Git Bash). Python 3.12 is only needed
+to run the tests outside Docker. Ports 8000, 9090, 3000, 3100 and 12345 must be free.
+
+```bash
+git clone https://github.com/Saykill/url-shortener.git
+cd url-shortener
+cp .env.example .env              # then set your own GRAFANA_ADMIN_PASSWORD in .env
+docker compose up -d --build      # app, Prometheus, Grafana, Loki, Alloy
+docker compose ps                 # wait until app shows "(healthy)"
+./scripts/generate_traffic.sh     # demo traffic (normal requests, 4xx/5xx, slow requests)
+```
+
+Then open the Grafana dashboard at http://localhost:3000 (user `admin`, password from
+`.env`). Details for each part follow below.
 
 ## Endpoints
 
@@ -63,11 +116,15 @@ curl http://localhost:8000/stats/<code>
 Starts the app, Prometheus, Grafana, Loki and Grafana Alloy together.
 
 ```bash
-cp .env.example .env            # optional: adjust STUDENT_ID / LOG_LEVEL
+cp .env.example .env            # set GRAFANA_ADMIN_PASSWORD; STUDENT_ID / LOG_LEVEL are optional
 docker compose up -d --build
 ./scripts/generate_traffic.sh   # sends normal requests, 400/404/500 errors and slow requests
-docker compose down             # stop (add -v to also delete stored metrics)
+docker compose down             # stop (add -v to also delete stored metrics, logs and Grafana data)
 ```
+
+Without a `.env` file the defaults in `docker-compose.yml` are used (Grafana login
+`admin` / `admin`). Grafana applies the admin password only when its data volume is
+created, so after changing it run `docker compose down -v` once.
 
 | Service    | URL                            |
 |------------|--------------------------------|
@@ -226,6 +283,8 @@ tests/
   test_app.py        # pytest tests (TestClient)
 docs/
   lessons_learned.md # problems hit during the project and their fixes
+  architecture.mmd   # architecture diagram (Mermaid source)
+  architecture.png   # architecture diagram (rendered image)
 requirements.txt     # runtime dependencies, all pinned (used by the Docker image)
 requirements-dev.txt # runtime + test dependencies
 .github/workflows/
