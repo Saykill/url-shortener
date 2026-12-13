@@ -18,3 +18,6 @@ Thumbs.db
 
 # Evidence screenshots for the report (kept locally, not published)
 screenshots/
+
+# Report drafts and the Word report (submitted separately, not published)
+report/

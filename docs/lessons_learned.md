@@ -127,3 +127,15 @@ No failures. Decisions and observations:
 - **Two dashboard variables instead of several panels:** *Log level* (custom list `info,warning,error`, multi-select, "All" = `.*`) and *Search text* (textbox) are inserted into one query: `{service="app"} | json | level=~"$level" |= "$search"`. An empty search becomes `|= ""`, which matches every line.
 - **Dashboard change needed a Grafana restart here:** the edited JSON was not picked up within about 25 seconds; `docker compose restart grafana` loaded it. The cause (file-change detection on a Windows bind mount, or the provider's rescan interval) was not investigated.
 - **Verified through the Grafana API:** after 10 rounds of traffic the panel query returned 119 lines (103 info, 14 warning, 2 error); `level=error` returned the 2 error lines with `student_id`; `warning|error` returned 16; searching `unknown code` returned 5, one per 404 request sent.
+
+## Day 11 - Architecture, README, reproducibility
+
+### 14. A new Grafana password in `.env` was not applied
+- **Problem:** In the fresh-clone test (`git clone`, `cp .env.example .env`, `docker compose up -d --build`), logging in to Grafana with the password from `.env` returned `401`; the old `admin` / `admin` login still worked.
+- **Cause:** The fixed project name `url-shortener` means a second checkout reuses the same named volumes, and Grafana sets the admin password only when its database (in the `grafana-data` volume) is created. On later starts `GF_SECURITY_ADMIN_PASSWORD` is ignored.
+- **Fix:** Documented in the README: after changing the password, run `docker compose down -v` once (this also deletes stored metrics and logs). On a machine that never ran the stack, the `.env` password works on the first start.
+- **Lesson:** Settings that initialise stored data only apply once; a "fresh" test must also start from empty volumes to be truly fresh.
+
+### Notes
+- **Reproducibility test result:** from the fresh clone and the README steps alone, all five containers started, the app became healthy, the Prometheus target was `up`, the `HighErrorRate` rule was loaded, both Grafana data sources reported `OK`, the dashboard loaded with 6 panels, and the traffic script's log lines reached Loki (54 info, 6 warning for 5 rounds).
+- **Diagram layout:** the first left-to-right diagram was about 4:1 and the top-to-bottom one about 1:2, both too small or too tall for a report page. Two subgraphs (CI/CD and Compose), each left-to-right and stacked, gave about 2:1. It is rendered with the `minlag/mermaid-cli:12.0.1` image, so no Node.js install is needed.
